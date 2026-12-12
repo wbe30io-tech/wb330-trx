@@ -1,28 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, Bookmark, Menu, Wallet, Zap, X, ClipboardCheck, ShieldCheck } from "lucide-react";
-import { initialSettings, priceFor, type Draft } from "@/lib/rentals";
-import { Modal } from "./shared";
+import { ChevronDown, Bookmark, Menu, X, ShieldCheck } from "lucide-react";
+import { initialSettings, priceFor, type Draft, type Pack } from "@/lib/rentals";
+import { Modal, TronMark } from "./shared";
+import { ResourceGuide, TransferPlanning, type TransferPlanningProps } from "./network-guide";
 import { emptyDraft, Rental } from "./rental";
 import { SavedQuotes, readQuotes, writeQuotes, QuoteSheet, Rates, type Quote } from "./quotes";
 
 const navigation = [
-  { id: "rent", label: "Calculator" },
-  { id: "how-it-works", label: "How it works" },
+  { id: "calculator", label: "Calculator" },
+  { id: "resources", label: "Resource guide" },
+  { id: "how-it-works", label: "Plan a transfer" },
   { id: "faq", label: "FAQ" },
 ];
 const questions = [
   ["What is TRON Energy?", "Energy is the resource TRON uses to run smart contracts. A TRC-20 USDT transfer uses both energy and bandwidth. Renting energy can reduce the amount of TRX a wallet spends on contract execution."],
   ["Which address should I use?", "Use the public TRON address you send USDT from. That’s the wallet that needs energy. You can also leave the address blank to compare costs."],
   ["How much energy do I need?", "For a single transfer, start with 65,000 if the recipient holds USDT, or 131,000 if the balance is zero. Actual requirements can change. Check your wallet before you transfer."],
+  ["Does a rental cover Bandwidth?", "A one-hour package covers Energy. Your wallet also needs Bandwidth to record the transfer. Check both balances on your sending address."],
   ["How is the rental cost calculated?", "Web30 multiplies the rate per package by the quantity you select. You can edit either rate to compare supplier prices. These estimates exclude bandwidth and other network fees."],
   ["Can I place a rental order?", "Orders and payments are currently unavailable. You can save quotes in this browser or export them for your records. A saved quote does not reserve energy or lock a price."],
-];
-const steps = [
-  { icon: Wallet, title: "Identify the sender", text: "Add your public sending address to label a quote, or leave it blank." },
-  { icon: Zap, title: "Choose your energy", text: "Select a package and quantity. Adjust the TRX rate to match your supplier." },
-  { icon: ClipboardCheck, title: "Compare costs", text: "Review the total, save quotes in your browser and export the details." },
 ];
 
 function Brand() {
@@ -37,7 +35,7 @@ function Header({ section, privacy }: { section: string; privacy: () => void }) 
       <Brand />
       <nav className={open ? "main-nav open" : "main-nav"} aria-label="Main menu" id="main-nav">
         {navigation.map(item => <a href={"#" + item.id} key={item.id}
-          onClick={() => setOpen(false)} aria-current={section === item.id ? "page" : undefined}>{item.label}</a>)}
+          onClick={() => setOpen(false)} aria-current={section === item.id || (section === "rent" && item.id === "calculator") ? "page" : undefined}>{item.label}</a>)}
       </nav>
       <div className="header-actions">
         <button className="rate-link" onClick={() => { setOpen(false); privacy(); }}><ShieldCheck />Privacy</button>
@@ -49,19 +47,12 @@ function Header({ section, privacy }: { section: string; privacy: () => void }) 
   </header>;
 }
 
-function Information() {
+function Information({ settings, choose }: TransferPlanningProps) {
   return (
     <div className="info-area">
-      <section className="shell steps" id="how-it-works">
-        <h2>How it works</h2>
-        <div className="steps-grid">
-          {steps.map(({ icon: Icon, title, text }) => <div className="step" key={title}>
-            <span className="step-icon"><Icon /></span>
-            <div><h3>{title}</h3><p>{text}</p></div>
-          </div>)}
-        </div>
-      </section>
-      <section className="shell faq" id="faq">
+      <ResourceGuide />
+      <TransferPlanning settings={settings} choose={choose} />
+      <section className="shell faq" id="faq" aria-label="Frequently asked questions">
         <h2>Frequently asked questions</h2>
         <div className="questions">
           {questions.map(([title, text]) => <details key={title}>
@@ -94,8 +85,11 @@ export function Web30() {
       close();
       setQuotes(readQuotes());
       requestAnimationFrame(() => {
-        if (target === "how-it-works" || target === "faq") {
-          document.getElementById(target)?.scrollIntoView();
+        const destination = navigation.find(item => item.id === target);
+        if (destination) {
+          const element = document.getElementById(destination.id);
+          element?.scrollIntoView({ block: "start" });
+          if (target === "calculator") element?.focus({ preventScroll: true });
         } else window.scrollTo({ top: 0 });
       });
     }
@@ -126,6 +120,10 @@ export function Web30() {
     if (remove) close();
   }
 
+  function choosePackage(pack: Pack) {
+    setDraft(current => ({ ...current, pack, recipient: "" }));
+  }
+
   function reuse(item: Quote) {
     setDraft({ wallet: item.wallet, pack: item.pack, quantity: item.quantity, recipient: "" });
     setSettings({ ...settings, [item.pack === 65000 ? "small_price" : "large_price"]: item.rate });
@@ -142,22 +140,26 @@ export function Web30() {
         <div className="shell hero-grid">
           <div className="intro">
             <div className="intro-copy">
+              <a className="network-id" href="#resources" aria-label="Read the TRON network resource guide">
+                <TronMark /><span>TRON Network</span><i aria-hidden="true" /><span>TRC-20</span>
+              </a>
               <h1>TRON Energy<br/><em>for USDT.</em></h1>
-              <p>Compare one-hour energy rental costs for your TRC-20 transfers.</p>
+              <p>Plan your next TRC-20 transfer. Compare Energy packages and estimate the cost in TRX.</p>
             </div>
             <div className="sculpture">
-              <img src="/energy.webp" alt="" fetchPriority="high" width="1536" height="1024" />
+              <img src="/tron-network.webp" alt="" fetchPriority="high" width="960" height="640" />
             </div>
           </div>
           <Rental settings={settings} draft={draft} setDraft={setDraft} submit={review} onRate={() => setRates(true)} />
         </div>
       </div>
-      <Information />
+      <Information settings={settings} choose={choosePackage} />
     </main>}
     <footer><div className="shell footer-inner">
       <Brand />
       <div className="footer-links">
         <button className="ops-link" onClick={() => setPrivacy(true)}>Privacy</button>
+        <a className="ops-link" href="#resources">Resource guide</a>
         <a className="ops-link" href="#faq">FAQ</a>
       </div>
     </div></footer>

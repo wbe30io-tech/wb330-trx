@@ -19,13 +19,22 @@ const out = await build({
 const chunks = [out].flat().flatMap(item => item.output).filter(item => item.type === "chunk");
 if (chunks.length !== 1) throw Error("The site must have a single JavaScript bundle.");
 const inline = async (file, type) => "data:" + type + ";base64," + (await readFile("public/" + file)).toString("base64");
-const [logo, art, font, css, license] = await Promise.all([
-  inline("favicon.svg", "image/svg+xml"), inline("energy.webp", "image/webp"),
-  inline("geist-latin.woff2", "font/woff2"), readFile("app/globals.css", "utf8"),
+const artFiles = ["tron-network.webp", "energy-guide.webp", "bandwidth.webp", "transfer.webp"];
+const [logo, artwork, font, baseStyles, networkStyles, license] = await Promise.all([
+  inline("favicon.svg", "image/svg+xml"),
+  Promise.all(artFiles.map(file => inline(file, "image/webp"))),
+  inline("geist-latin.woff2", "font/woff2"),
+  readFile("app/globals.css", "utf8"), readFile("app/network.css", "utf8"),
   readFile("public/geist-LICENSE.txt", "utf8"),
 ]);
-const code = chunks[0].code.replaceAll("/favicon.svg", logo).replaceAll("/energy.webp", art).replace(/<\/script/gi, "<\\/script");
-if (code.includes("/api/rentals") || code.includes("X-Web30-Guest") || !code.includes(art)) throw Error("Wrong browser bundle.");
+const css = [baseStyles, networkStyles].join("\n");
+let code = chunks[0].code.replaceAll("/favicon.svg", logo).replace(/<\/script/gi, "<\\/script");
+for (const [index, file] of artFiles.entries()) {
+  const source = "/" + file;
+  if (!code.includes(source)) throw Error("Missing browser artwork: " + file);
+  code = code.replaceAll(source, artwork[index]);
+}
+if (code.includes("/api/rentals") || code.includes("X-Web30-Guest")) throw Error("Wrong browser bundle.");
 const html = [
   "<!doctype html>", '<html lang="en"><head><meta charset="utf-8">',
   '<meta name="viewport" content="width=device-width,initial-scale=1">',

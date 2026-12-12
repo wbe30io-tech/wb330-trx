@@ -3,7 +3,7 @@
 import { useState, useRef, type FormEvent } from "react";
 import { Check, CircleHelp, Clock3, Clipboard, Minus, Plus, ShieldCheck, Zap, X } from "lucide-react";
 import { formatTRX, count, priceFor, validWallet, PACKS, type Draft, type Pack, type Settings } from "@/lib/rentals";
-import { Modal, TrxIcon } from "./shared";
+import { Modal, TronMark, TrxIcon } from "./shared";
 
 const descriptions: Record<Pack, string> = {
   65000: "Recipient holds USDT",
@@ -70,9 +70,9 @@ export function Rental({ settings, draft, setDraft, submit, onRate }: RentalProp
   }
   return (
     <>
-      <form className="rental panel" onSubmit={review} aria-labelledby="rental-heading">
+      <form id="calculator" tabIndex={-1} className="rental panel" onSubmit={review} aria-labelledby="rental-heading">
         <div className="spread rental-head">
-          <h2 id="rental-heading">Energy calculator</h2>
+          <div className="calculator-title"><span className="calculator-mark"><TronMark /></span><h2 id="rental-heading">Energy calculator</h2></div>
           <span className="duration"><Clock3 />1 hour</span>
         </div>
         <div className="wallet-field">
@@ -102,6 +102,7 @@ export function Rental({ settings, draft, setDraft, submit, onRate }: RentalProp
               <button type="button" className="pack" key={size} aria-pressed={draft.pack === size} onClick={() => pick(size)}>
                 <span className="pack-value"><Zap fill="currentColor" />{count(size)}</span>
                 <span className="pack-label">{descriptions[size]}</span>
+                <span className="pack-rate">{formatTRX(priceFor(settings, size))} TRX <small>/ pack</small></span>
                 <span className="checkmark">{draft.pack === size && <Check strokeWidth={3.5} />}</span>
               </button>
             ))}

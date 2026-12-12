@@ -50,10 +50,13 @@ export function CopyText({ value }: { value: string }) {
   );
 }
 
+// TRON media kit geometry, https://tron.network/resources/
+export function TronMark() {
+  return <svg viewBox="26 20 356 366" fill="currentColor" stroke="none" aria-hidden="true" focusable="false">
+    <path d="M281.47,79.08L51.81,46.8l128.27,317.5,176.81-226.3-75.42-58.92ZM314.13,133.86l-74.64,15.97,38.82-43.95,35.81,27.98ZM254.05,98.51l-47.91,54.24-95.16-74.34,143.07,20.11ZM177.86,297.25L96.79,96.58l98.47,76.93-17.39,123.74ZM200.7,300.45l17.21-122.43,94.19-20.15-111.39,142.58Z" />
+  </svg>;
+}
+
 export function TrxIcon() {
-  return <span className="trx-icon" aria-hidden="true">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round">
-      <path d="M3 4 17 6.8l3.5 3.1L11.2 21 3 4Z M3 4l10.3 7.4L17 6.8M13.3 11.4l7.2-1.5M13.3 11.4 11.2 21"/>
-    </svg>
-  </span>;
+  return <span className="trx-icon" aria-hidden="true"><TronMark /></span>;
 }
