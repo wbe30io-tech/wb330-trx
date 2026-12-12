@@ -10,6 +10,8 @@
 !/.yarn/versions/
 
 # Generated builds and framework state
+/public/demo/index.html
+/public/demo/Web30.html.gz
 /dist/
 /.next/
 /.vinext/

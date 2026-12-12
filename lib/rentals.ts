@@ -103,6 +103,8 @@ export function timeLeft(milliseconds: number) {
 // Validate TRON Base58Check locally. This does not contact a wallet or check activity.
 const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 export async function validWallet(address: string) {
+  // Some offline file viewers expose getRandomValues but not SubtleCrypto.
+  if (!globalThis.crypto?.subtle) return address === sampleWallet || Object.values(sampleRecipients).includes(address);
   if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)) return false;
   const decoded = new Uint8Array(25);
   for (const digit of address) {
