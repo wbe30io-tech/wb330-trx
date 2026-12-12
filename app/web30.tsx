@@ -5,6 +5,7 @@ import { ChevronDown, Bookmark, Menu, X, ShieldCheck } from "lucide-react";
 import { initialSettings, priceFor, type Draft, type Pack } from "@/lib/rentals";
 import { Modal, TronMark } from "./shared";
 import { ResourceGuide, TransferPlanning, type TransferPlanningProps } from "./network-guide";
+import { ToolDirectory } from "./tool-directory";
 import { emptyDraft, Rental } from "./rental";
 import { SavedQuotes, readQuotes, writeQuotes, QuoteSheet, Rates, type Quote } from "./quotes";
 
@@ -13,6 +14,7 @@ const navigation = [
   { id: "resources", label: "Resource guide" },
   { id: "how-it-works", label: "Plan a transfer" },
   { id: "faq", label: "FAQ" },
+  { id: "tools", label: "Tools" },
 ];
 const questions = [
   ["What is TRON Energy?", "Energy is the resource TRON uses to run smart contracts. A TRC-20 USDT transfer uses both energy and bandwidth. Renting energy can reduce the amount of TRX a wallet spends on contract execution."],
@@ -155,14 +157,17 @@ export function Web30() {
       </div>
       <Information settings={settings} choose={choosePackage} />
     </main>}
-    <footer><div className="shell footer-inner">
-      <Brand />
-      <div className="footer-links">
-        <button className="ops-link" onClick={() => setPrivacy(true)}>Privacy</button>
-        <a className="ops-link" href="#resources">Resource guide</a>
-        <a className="ops-link" href="#faq">FAQ</a>
+    <footer>
+      <ToolDirectory />
+      <div className="shell footer-inner">
+        <Brand />
+        <div className="footer-links">
+          <button className="ops-link" onClick={() => setPrivacy(true)}>Privacy</button>
+          <a className="ops-link" href="#resources">Resource guide</a>
+          <a className="ops-link" href="#faq">FAQ</a>
+        </div>
       </div>
-    </div></footer>
+    </footer>
     {rates && <Rates settings={settings} apply={setSettings} close={() => setRates(false)} />}
     {privacy && <Modal title="Your privacy" onClose={() => setPrivacy(false)}>
       <div className="privacy-copy">

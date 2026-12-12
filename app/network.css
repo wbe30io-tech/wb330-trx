@@ -24,7 +24,7 @@
 .network-id i { width: 1px; height: 13px; background: #ffffff3b; margin-inline: 3px; }
 .network-id span:last-child { color: #acabb0; font-size: .85rem; letter-spacing: .035em; }
 .intro h1 { font-size: clamp(3.4rem,5.65vw,5.15rem); }
-.intro em { color: var(--coral); }
+.intro h1 em { color: #26a17b; }
 .intro p { max-width: 440px; margin-top: 16px; }
 .sculpture { min-height: 250px; }
 .sculpture img {
@@ -153,6 +153,65 @@
 .transfer-checks p { font-size: .96rem; }
 .resource-source { color: #dddde1; padding-top: 7px; margin-top: auto; }
 .resource-source svg { color: #ff6879; }
+.tool-directory {
+  scroll-margin-top: 16px;
+  padding-block: clamp(40px,5.4vw,80px);
+  background: radial-gradient(ellipse at 40% 0%,#14221f50,transparent 55%), #0d0f10;
+  border-bottom: 1px solid var(--soft-rule);
+}
+.tool-directory .section-intro { margin-bottom: 21px; }
+.tool-directory .section-intro > p { max-width: 375px; }
+.directory-filters { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 21px; }
+.directory-filters button {
+  min-height: 42px; padding: 7px 15px; border: 1px solid #3a4142; border-radius: 24px;
+  color: #b9bfc0; font-size: .91rem; font-weight: 530;
+}
+.directory-filters button:hover { border-color: #899994; color: #f8fffb; }
+.directory-filters button[aria-pressed=true] {
+  background: #d4f4e5; color: #13241c; border-color: #d4f4e5;
+}
+.directory-grid {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(10px,1.3vw,18px);
+  padding: 0; margin: 0; list-style: none;
+}
+.directory-grid li { display: flex; min-width: 0; }
+.directory-card {
+  --card-accent: #76d7b5;
+  display: flex; flex-direction: column; gap: 10px; width: 100%; min-width: 0;
+  padding: clamp(16px,1.75vw,24px); border-radius: 15px; background: #15181a;
+  border: 1px solid #303637;
+}
+.directory-network { --card-accent: #ff8995; }
+.directory-markets { --card-accent: #c0e77e; }
+.directory-guides { --card-accent: #a8c7ff; }
+.directory-card:is(:hover,:focus-visible) {
+  border-color: var(--card-accent); background: #1a1e20;
+}
+.directory-card:focus-visible { outline-color: var(--card-accent); }
+.directory-card-head { display: flex; gap: 10px; align-items: center; }
+.directory-icon {
+  display: grid; place-items: center; flex: 0 0 33px; height: 33px; border-radius: 9px;
+  color: var(--card-accent); background: #242c2a;
+  background: color-mix(in srgb,var(--card-accent) 10%,#15181a);
+}
+.directory-icon svg { width: 18px; height: 18px; }
+.directory-card h3 { font-size: 1.065rem; font-weight: 600; letter-spacing: -.025em; }
+.directory-card p { color: #b5babe; font-size: .96rem; line-height: 1.49; }
+.directory-source {
+  display: flex; align-items: center; gap: 6px; color: var(--card-accent);
+  font-size: .82rem; font-weight: 530; padding-top: 3px; margin-top: auto;
+}
+.directory-source svg { width: 14px; height: 14px; }
+@media (max-width: 900px) {
+  .directory-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 570px) {
+  .directory-grid { grid-template-columns: 1fr; gap: 10px; }
+  .directory-card { padding: 15px 17px; gap: 6px; }
+  .directory-filters { gap: 6px; margin-bottom: 15px; }
+  .directory-filters button { min-height: 44px; padding: 6px 12px; }
+  .directory-source { padding-top: 1px; }
+}
 @media (max-width: 1050px) {
   .resource-body { padding: 18px; }
   .header-inner { gap: 18px; }
