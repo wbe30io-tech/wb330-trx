@@ -40,6 +40,7 @@ export type Settings = {
 };
 
 export type Snapshot = {
+  guest: boolean;
   settings: Settings;
   orders: Order[];
   spent: number;

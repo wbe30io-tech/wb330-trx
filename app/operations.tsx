@@ -73,9 +73,10 @@ export function Operations({ data, now, select, busy, problem, change, clear }: 
   return (
     <>
       <div className="spread page-heading">
-        <h1>Operations</h1>
+        <h1>{data.guest ? "Operations demo" : "Operations"}</h1>
         <button className="subtle" onClick={() => { clear(); setEditing(true); }}><Settings2 />Rental settings</button>
       </div>
+      {data.guest && <p className="note">These orders and settings belong only to this browser’s sandbox.</p>}
       <div className="ops-status">
         <span>New rentals <b>{data.settings.paused ? "Paused" : "Open"}</b></span>
         <span>Supplier balance <b>{formatTRX(available)} TRX</b></span>

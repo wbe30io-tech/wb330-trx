@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
-import { QUOTE_MS, type Order, type Settings, priceFor, validWallet } from "@/lib/rentals";
+import { QUOTE_MS, type Order, type Settings, initialSettings, priceFor, validWallet } from "@/lib/rentals";
 
 export const dynamic = "force-dynamic";
 const orderId = z.string().regex(/^[a-f0-9]{32}$/);
@@ -31,9 +31,14 @@ const selectOrders = `SELECT id, wallet, recipient, package, quantity, price, co
   created, paid, delivered, refunded, cancelled FROM sandbox_orders WHERE owner = ?`;
 const spent = "SELECT COALESCE(SUM(cost), 0) AS total FROM sandbox_orders WHERE owner = ? AND delivered IS NOT NULL";
 
-function viewer(request: Request) {
+async function viewer(request: Request) {
   const id = request.headers.get("oai-authenticated-user-id");
-  return id || (process.env.NODE_ENV === "development" ? "local-preview" : null);
+  if (id && !id.startsWith("guest:")) return id;
+  const key = request.headers.get("x-web30-guest");
+  if (!key || !/^[0-9a-f]{64}$/.test(key)) return null;
+  // Guest scopes never overlap with existing account IDs. Store only the digest.
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return "guest:" + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 function reply(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -44,27 +49,27 @@ function error(message: string, status = 400) {
 
 async function snapshot(owner: string) {
   const db = env.DB;
-  const [, settings, orders, cost] = await db.batch<Record<string, unknown>>([
-    db.prepare("INSERT OR IGNORE INTO sandbox_settings (owner) VALUES (?)").bind(owner),
+  const [settings, orders, cost] = await db.batch<Record<string, unknown>>([
     db.prepare(selectSettings).bind(owner),
     db.prepare(selectOrders + " ORDER BY created DESC").bind(owner),
     db.prepare(spent).bind(owner),
   ]);
   return reply({
-    settings: settings.results[0], orders: orders.results, spent: cost.results[0].total,
+    guest: owner.startsWith("guest:"),
+    settings: settings.results[0] ?? initialSettings, orders: orders.results, spent: cost.results[0].total,
     serverTime: Date.now(),
   });
 }
 
 export async function GET(request: Request) {
-  const owner = viewer(request);
-  if (!owner) return error("Sign in to open your private sandbox.", 401);
+  const owner = await viewer(request);
+  if (!owner) return error("Reload Web30 to open a guest sandbox.", 401);
   return snapshot(owner);
 }
 
 export async function POST(request: Request) {
-  const owner = viewer(request);
-  if (!owner) return error("Sign in to open your private sandbox.", 401);
+  const owner = await viewer(request);
+  if (!owner) return error("Reload Web30 to open a guest sandbox.", 401);
   if (!request.headers.get("content-type")?.startsWith("application/json") ||
       request.headers.get("x-web30-sandbox") !== "1" ||
       request.headers.get("sec-fetch-site") === "cross-site") {
@@ -80,9 +85,9 @@ export async function POST(request: Request) {
   const cmd = result.data;
   const db = env.DB;
   const now = Date.now();
-  const settings = await db.prepare(selectSettings).bind(owner).first<Settings>();
-  if (!settings) return error("Reload to open the sandbox.", 409);
-
+  if (cmd.action === "create" || cmd.action === "settings") {
+    await db.prepare("INSERT OR IGNORE INTO sandbox_settings (owner) VALUES (?)").bind(owner).run();
+  }
   if (cmd.action === "settings") {
     const cfg = cmd.settings;
     const saved = await db.prepare(`UPDATE sandbox_settings SET small_price = ?, large_price = ?,
@@ -100,6 +105,8 @@ export async function POST(request: Request) {
       return error("Enter a valid TRON address, including its checksum.");
     }
     if (recipient === wallet) return error("Choose a different USDT recipient.");
+    const settings = await db.prepare(selectSettings).bind(owner).first<Settings>();
+    if (!settings) return error("Reload to open the sandbox.", 409);
     // The supplier is simulated. No payment destination, chain call or signing key exists here.
     const price = priceFor(settings, pack) * quantity;
     const cost = (pack === 65000 ? 220 : 440) * quantity;

@@ -76,12 +76,39 @@ function Information() {
   );
 }
 
+let transientGuestKey = "";
+
+function newGuestKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function guestKey() {
+  if (transientGuestKey) return transientGuestKey;
+  const storageKey = "web30.guest.v1";
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved && /^[0-9a-f]{64}$/.test(saved)) return saved;
+    const created = newGuestKey();
+    localStorage.setItem(storageKey, created);
+    return created;
+  } catch {
+    // Storage can be unavailable inside an embedded or private browser.
+    transientGuestKey = newGuestKey();
+    return transientGuestKey;
+  }
+}
+
 async function callApi(command?: Command): Promise<Snapshot> {
-  const response = await fetch("/api/rentals", command ? {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Web30-Sandbox": "1" },
-    body: JSON.stringify(command),
-  } : { cache: "no-store" });
+  const headers = new Headers({ "X-Web30-Guest": guestKey() });
+  if (command) {
+    headers.set("Content-Type", "application/json");
+    headers.set("X-Web30-Sandbox", "1");
+  }
+  const response = await fetch("/api/rentals", {
+    method: command ? "POST" : "GET", headers, cache: "no-store",
+    body: command ? JSON.stringify(command) : undefined,
+  });
   if (!response.headers.get("content-type")?.includes("application/json")) {
     throw new Error("The sandbox is unavailable. Refresh to reconnect.");
   }
@@ -234,7 +261,7 @@ export default function Home() {
             <h1>My orders</h1>
             <button className="subtle" onClick={retry}><RefreshCw />Refresh</button>
           </div>
-          <p className="description">Your sandbox rentals and receipts. Times are shown in UTC+8.</p>
+          <p className="description">{data.guest ? "Guest orders are available in this browser." : "Your sandbox rentals and receipts."} Times are shown in UTC+8.</p>
           <OrderList orders={data.orders} now={time} select={select} />
         </> : <Operations data={data} now={time} select={select} clear={clear}
           problem={problem} busy={busy} change={change} />)}
@@ -247,7 +274,7 @@ export default function Home() {
       </footer>
       {about && <Modal title="Sandbox mode" onClose={() => setAbout(false)}>
         <p className="description">Try Web30 with sample addresses. Prices, supplier balances, payments and energy delivery are simulated. No wallet connection is needed.</p>
-        <p className="description">Your sandbox saves orders and settings so you can revisit receipts and test refunds.</p>
+        <p className="description">{data?.guest ? "This browser has its own demo orders and settings. Clearing site data removes access to them." : "Your sandbox saves orders and settings so you can revisit receipts and test refunds."}</p>
         <a href="#operations" className="primary" onClick={() => setAbout(false)}>Open operations</a>
       </Modal>}
       {selectedOrder && <OrderDetails key={selected} order={selectedOrder} now={time}
