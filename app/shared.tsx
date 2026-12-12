@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, X } from "lucide-react";
-import { orderStatus, type Order } from "@/lib/rentals";
 
 export function Modal({ title, onClose, children }: {
   title: string; onClose: () => void; children: ReactNode;
@@ -49,11 +48,6 @@ export function CopyText({ value }: { value: string }) {
       {error && <small>Select the value to copy it manually.</small>}
     </span>
   );
-}
-
-export function Status({ order, now }: { order: Order; now: number }) {
-  const status = orderStatus(order, now);
-  return <span className="status" data-status={status}>{status}</span>;
 }
 
 export function TrxIcon() {

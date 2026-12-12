@@ -1,49 +1,47 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, FlaskConical, History, Menu, RefreshCw, Settings2, Wallet, Zap, X, ClipboardCheck } from "lucide-react";
-import { initialSettings, type Draft, type Command, type Snapshot, type Order } from "@/lib/rentals";
+import { useEffect, useState } from "react";
+import { ChevronDown, Bookmark, Menu, Wallet, Zap, X, ClipboardCheck, ShieldCheck } from "lucide-react";
+import { initialSettings, priceFor, type Draft } from "@/lib/rentals";
 import { Modal } from "./shared";
 import { emptyDraft, Rental } from "./rental";
-import { OrderDetails, OrderList } from "./orders";
-import { Operations } from "./operations";
+import { SavedQuotes, readQuotes, writeQuotes, QuoteSheet, Rates, type Quote } from "./quotes";
 
 const navigation = [
-  { id: "rent", label: "Rent energy" },
+  { id: "rent", label: "Calculator" },
   { id: "how-it-works", label: "How it works" },
   { id: "faq", label: "FAQ" },
 ];
 const questions = [
-  ["What is TRON Energy?", "Energy is a TRON network resource used when a smart contract runs. Sending TRC-20 USDT uses energy and bandwidth. With enough energy in your sending wallet, less TRX may be needed for the contract call."],
-  ["Which address receives the energy?", "Enter the public address of your own TRON wallet that sends USDT. A live delegation requires an activated personal account. The USDT recipient is separate and never receives the rented energy."],
-  ["Should I choose 65,000 or 131,000?", "For this example, choose 65,000 when the recipient already has USDT or 131,000 when their USDT balance is zero. Actual consumption depends on network and contract state. Use Help me choose to try either scenario."],
-  ["When does the hour begin?", "The hour starts when delivery is confirmed. The quote lasts ten minutes before payment. The order page shows both timers and retains a record when a rental ends."],
-  ["Can I try it without a wallet?", "Yes. Choose Use sample, review the order and select Simulate payment. This sandbox uses sample pricing and simulated receipts. No funds move, no energy is delegated on-chain, and no private key is needed."],
+  ["What is TRON Energy?", "Energy is the resource TRON uses to run smart contracts. A TRC-20 USDT transfer uses both energy and bandwidth. Renting energy can reduce the amount of TRX a wallet spends on contract execution."],
+  ["Which address should I use?", "Use the public TRON address you send USDT from. That’s the wallet that needs energy. You can also leave the address blank to compare costs."],
+  ["How much energy do I need?", "For a single transfer, start with 65,000 if the recipient holds USDT, or 131,000 if the balance is zero. Actual requirements can change. Check your wallet before you transfer."],
+  ["How is the rental cost calculated?", "Web30 multiplies the rate per package by the quantity you select. You can edit either rate to compare supplier prices. These estimates exclude bandwidth and other network fees."],
+  ["Can I place a rental order?", "Orders and payments are currently unavailable. You can save quotes in this browser or export them for your records. A saved quote does not reserve energy or lock a price."],
 ];
 const steps = [
-  { icon: Wallet, title: "Enter your wallet", text: "Use your TRON sending address or try the sample wallet." },
-  { icon: Zap, title: "Choose an amount", text: "Select an energy package and check the total rental cost." },
-  { icon: ClipboardCheck, title: "Track your rental", text: "Simulate payment, then follow delivery and time remaining in My orders." },
+  { icon: Wallet, title: "Identify the sender", text: "Add your public sending address to label a quote, or leave it blank." },
+  { icon: Zap, title: "Choose your energy", text: "Select a package and quantity. Adjust the TRX rate to match your supplier." },
+  { icon: ClipboardCheck, title: "Compare costs", text: "Review the total, save quotes in your browser and export the details." },
 ];
 
 function Brand() {
   return <a className="brand" href="#rent" aria-label="Web30 home"><img src="/favicon.svg" width="44" height="36" alt="" />Web30</a>;
 }
 
-function Header({ section, onSandbox }: { section: string; onSandbox: () => void }) {
+function Header({ section, privacy }: { section: string; privacy: () => void }) {
   const [open, setOpen] = useState(false);
-  const isOrders = section === "orders";
+  const isQuotes = section === "quotes";
   return <header>
     <div className="shell header-inner">
       <Brand />
       <nav className={open ? "main-nav open" : "main-nav"} aria-label="Main menu" id="main-nav">
         {navigation.map(item => <a href={"#" + item.id} key={item.id}
           onClick={() => setOpen(false)} aria-current={section === item.id ? "page" : undefined}>{item.label}</a>)}
-        <a href="#operations" className="mobile-ops" onClick={() => setOpen(false)}>Operations</a>
       </nav>
       <div className="header-actions">
-        <button className="sandbox-link" onClick={() => { setOpen(false); onSandbox(); }} aria-label="About sandbox mode"><FlaskConical />Sandbox</button>
-        <a className="orders-link" href="#orders" aria-current={isOrders ? "page" : undefined} onClick={() => setOpen(false)}><History />My orders</a>
+        <button className="rate-link" onClick={() => { setOpen(false); privacy(); }}><ShieldCheck />Privacy</button>
+        <a className="orders-link" href="#quotes" aria-current={isQuotes ? "page" : undefined} onClick={() => setOpen(false)}><Bookmark />Saved quotes</a>
         <button aria-label={open ? "Close menu" : "Open menu"} aria-controls="main-nav" aria-expanded={open}
           className="icon-button menu-btn" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
       </div>
@@ -76,172 +74,104 @@ function Information() {
   );
 }
 
-function newOrderID() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
-}
-
-function message(error: unknown) {
-  return error instanceof Error ? error.message : "Connection lost. Please retry.";
-}
-
-export function Web30({ request }: { request: (command?: Command) => Promise<Snapshot> }) {
+export function Web30() {
   const [section, setSection] = useState("rent");
   const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const [data, setData] = useState<Snapshot | null>(null);
-  const [time, setTime] = useState(0);
-  const [networkError, setNetworkError] = useState("");
-  const [problem, setProblem] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [selected, setSelected] = useState("");
-  const [about, setAbout] = useState(false);
-  const offset = useRef(0);
-  const latest = useRef(0);
-  const sending = useRef(false);
-  const attempt = useRef({ key: "", id: "" });
-  const selectedOrder = data?.orders.find(o => o.id === selected);
-  const workspace = section === "orders" || section === "operations";
-
-  const accept = useCallback((snapshot: Snapshot) => {
-    offset.current = snapshot.serverTime - Date.now();
-    setTime(snapshot.serverTime);
-    setData(snapshot);
-    setNetworkError("");
-  }, []);
-
-  const refresh = useCallback(async () => {
-    if (sending.current) return;
-    const ticket = ++latest.current;
-    try {
-      const result = await request();
-      if (ticket === latest.current) accept(result);
-    } catch (err) {
-      if (ticket === latest.current) setNetworkError(message(err));
-    }
-  }, [accept, request]);
+  const [settings, setSettings] = useState(initialSettings);
+  const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [selected, setSelected] = useState<Quote>();
+  const [privacy, setPrivacy] = useState(false);
+  const [rates, setRates] = useState(false);
+  const [error, setError] = useState("");
+  const close = () => { setSelected(undefined); setError(""); };
 
   useEffect(() => {
     function navigate() {
       const target = window.location.hash.slice(1) || "rent";
       setSection(target);
-      setSelected("");
-      setProblem("");
-      setAbout(false);
+      setPrivacy(false);
+      setRates(false);
+      close();
+      setQuotes(readQuotes());
       requestAnimationFrame(() => {
         if (target === "how-it-works" || target === "faq") {
           document.getElementById(target)?.scrollIntoView();
         } else window.scrollTo({ top: 0 });
       });
-      void refresh();
     }
+    const sync = () => setQuotes(readQuotes());
     navigate();
     window.addEventListener("hashchange", navigate);
-    function onFocus() { if (!document.hidden) void refresh(); }
-    document.addEventListener("visibilitychange", onFocus);
+    window.addEventListener("storage", sync);
     return () => {
       window.removeEventListener("hashchange", navigate);
-      document.removeEventListener("visibilitychange", onFocus);
+      window.removeEventListener("storage", sync);
     };
-  }, [refresh]);
+  }, []);
 
-  useEffect(() => {
-    if (!selected && !workspace) return;
-    setTime(Date.now() + offset.current);
-    const timer = setInterval(() => setTime(Date.now() + offset.current), 1000);
-    return () => clearInterval(timer);
-  }, [selected, workspace]);
-
-  async function change(command: Command) {
-    if (sending.current) return false;
-    sending.current = true;
-    ++latest.current;
-    setBusy(true);
-    setProblem("");
-    try {
-      const result = await request(command);
-      accept(result);
-      return true;
-    } catch (err) {
-      setProblem(message(err));
-      try { accept(await request()); }
-      catch (retryError) { setNetworkError(message(retryError)); }
-      return false;
-    } finally {
-      sending.current = false;
-      setBusy(false);
-    }
+  function review(entry: Draft) {
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+    setSelected({ ...entry, rate: priceFor(settings, entry.pack), created: Date.now(), id });
   }
 
-  async function create(draft: Draft) {
-    if (!data) return;
-    const revision = data.settings.revision;
-    const key = JSON.stringify({ draft, revision });
-    if (attempt.current.key !== key) {
-      attempt.current = { key, id: newOrderID() };
+  function update(item: Quote, remove: boolean) {
+    const others = readQuotes().filter(q => q.id !== item.id);
+    const next = remove ? others : [item, ...others];
+    if (!writeQuotes(next)) {
+      setError("This browser has blocked storage. You can still download the quote.");
+      return;
     }
-    const id = attempt.current.id;
-    if (await change({ action: "create", draft, revision, id })) {
-      attempt.current.key = "";
-      setSelected(id);
-    }
+    setQuotes(next);
+    setError("");
+    if (remove) close();
   }
 
-  function repeat(order: Order) {
-    setDraft({ wallet: order.wallet, recipient: order.recipient || "", quantity: order.quantity, pack: order.package });
-    setProblem("");
-    setSelected("");
-    window.location.hash = "rent";
+  function reuse(item: Quote) {
+    setDraft({ wallet: item.wallet, pack: item.pack, quantity: item.quantity, recipient: "" });
+    setSettings({ ...settings, [item.pack === 65000 ? "small_price" : "large_price"]: item.rate });
+    close();
+    location.hash = "rent";
   }
-  const clear = () => setProblem("");
-  function select(id: string) { clear(); setSelected(id); }
-  const retry = () => { clear(); void refresh(); };
 
-  return (
-    <div className="site" id="rent">
-      <Header section={section} onSandbox={() => setAbout(true)} />
-      {!workspace ? <main>
-        <div className="hero">
-          <div className="shell hero-grid">
-            <div className="intro">
-              <div className="intro-copy">
-                <h1>TRON Energy<br/><em>on demand.</em></h1>
-                <p>Lower your USDT transfer fees with a one-hour energy rental on TRON.</p>
-              </div>
-              <div className="sculpture">
-                <img src="/energy.webp" alt="" fetchPriority="high" width="1536" height="1024" />
-              </div>
+  return <div className="site" id="rent">
+    <Header section={section} privacy={() => setPrivacy(true)} />
+    {section === "quotes" ? <main className="shell workspace">
+      <SavedQuotes quotes={quotes} select={setSelected} />
+    </main> : <main>
+      <div className="hero">
+        <div className="shell hero-grid">
+          <div className="intro">
+            <div className="intro-copy">
+              <h1>TRON Energy<br/><em>for USDT.</em></h1>
+              <p>Compare one-hour energy rental costs for your TRC-20 transfers.</p>
             </div>
-            <Rental settings={data?.settings ?? initialSettings} draft={draft} setDraft={setDraft}
-              submit={create} busy={busy} ready={Boolean(data)} problem={networkError || (selected ? "" : problem)} refresh={retry} />
+            <div className="sculpture">
+              <img src="/energy.webp" alt="" fetchPriority="high" width="1536" height="1024" />
+            </div>
           </div>
+          <Rental settings={settings} draft={draft} setDraft={setDraft} submit={review} onRate={() => setRates(true)} />
         </div>
-        <Information />
-      </main> : <main className="shell workspace">
-        {networkError && <div role="alert" className="error">{networkError} <button className="text-link" onClick={retry}>Retry</button></div>}
-        {!data && !networkError && <p className="note">Loading sandbox…</p>}
-        {data && (section === "orders" ? <>
-          <div className="spread page-heading">
-            <h1>My orders</h1>
-            <button className="subtle" onClick={retry}><RefreshCw />Refresh</button>
-          </div>
-          <p className="description">{data.guest ? "Guest orders are available in this browser." : "Your sandbox rentals and receipts."} Times are shown in UTC+8.</p>
-          <OrderList orders={data.orders} now={time} select={select} />
-        </> : <Operations data={data} now={time} select={select} clear={clear}
-          problem={problem} busy={busy} change={change} />)}
-      </main>}
-      <footer>
-        <div className="shell footer-inner">
-          <Brand />
-          <a href="#operations" className="ops-link"><Settings2 />Operations</a>
-        </div>
-      </footer>
-      {about && <Modal title="Sandbox mode" onClose={() => setAbout(false)}>
-        <p className="description">Try Web30 with sample addresses. Prices, supplier balances, payments and energy delivery are simulated. No wallet connection is needed.</p>
-        <p className="description">{data?.guest ? "This browser has its own demo orders and settings. Clearing site data removes access to them." : "Your sandbox saves orders and settings so you can revisit receipts and test refunds."}</p>
-        <a href="#operations" className="primary" onClick={() => setAbout(false)}>Open operations</a>
-      </Modal>}
-      {selectedOrder && <OrderDetails key={selected} order={selectedOrder} now={time}
-        busy={busy} problem={problem} change={change} close={() => select("")} repeat={repeat} />}
-    </div>
-  );
+      </div>
+      <Information />
+    </main>}
+    <footer><div className="shell footer-inner">
+      <Brand />
+      <div className="footer-links">
+        <button className="ops-link" onClick={() => setPrivacy(true)}>Privacy</button>
+        <a className="ops-link" href="#faq">FAQ</a>
+      </div>
+    </div></footer>
+    {rates && <Rates settings={settings} apply={setSettings} close={() => setRates(false)} />}
+    {privacy && <Modal title="Your privacy" onClose={() => setPrivacy(false)}>
+      <div className="privacy-copy">
+        <h3>Public addresses only</h3>
+        <p className="description">The calculator checks the format and checksum of a TRON address in your browser. It never asks for a private key or recovery phrase.</p>
+        <h3>Stored on this device</h3>
+        <p className="description">Saved quotes include any address you enter. You can delete individual quotes or clear this site’s data in your browser. Downloaded files stay on your device until you remove them.</p>
+        <p className="note">The hosting provider may process normal web request logs. Web30 does not send your calculator inputs to a server.</p>
+      </div>
+    </Modal>}
+    {selected && <QuoteSheet key={selected.id} item={selected} saved={quotes.some(q => q.id === selected.id)} error={error}
+      close={close} update={remove => update(selected, remove)} reuse={() => reuse(selected)} />}
+  </div>;
 }

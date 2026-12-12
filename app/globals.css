@@ -68,7 +68,7 @@ main { flex: 1; }
   color: var(--muted);
 }
 .icon-button:hover, .stepper button:not(:disabled):hover { background: #ffffff0c; color: white; }
-.primary, .subtle, .text-link, .quiet, .orders-link, .duration, .sandbox-link, .ops-link, .price-badge, .recipient-summary {
+.primary, .subtle, .text-link, .quiet, .orders-link, .duration, .rate-link, .ops-link, .price-badge, .recipient-summary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -132,7 +132,7 @@ header {
   letter-spacing: -.01em;
   font-weight: 490;
 }
-.main-nav a:hover, .ops-link:hover, .sandbox-link:hover { color: white; }
+.main-nav a:hover, .ops-link:hover, .rate-link:hover { color: white; }
 .main-nav a[aria-current], .orders-link[aria-current] { color: var(--accent); }
 .main-nav a[aria-current]::after {
   content: "";
@@ -142,8 +142,8 @@ header {
   inset: auto 0 0;
 }
 .header-actions { display: flex; align-items: center; gap: 24px; }
-.sandbox-link { font-size: .875rem; color: #b0b2b8; gap: 6px; }
-.sandbox-link svg { width: 16px; height: 16px; }
+.rate-link { font-size: .875rem; color: #b0b2b8; gap: 6px; }
+.rate-link svg { width: 16px; height: 16px; }
 .orders-link svg { width: 18px; height: 18px; }
 .menu-btn, .main-nav .mobile-ops { display: none; }
 
@@ -337,9 +337,9 @@ dialog::backdrop { background: #030407bf; backdrop-filter: blur(7px); }
 .detail-lines div > span { color: var(--muted); }
 .price-badge .trx-icon { width: 18px; height: 18px; }
 .quote-expiry { display: flex; align-items: center; gap: 7px; font-size: .935rem; color: var(--accent); border-top: 1px solid var(--edge); padding: 16px 0 8px; font-variant-numeric: tabular-nums; }
-.test-toggle { display: flex; align-items: center; gap: 10px; font-size: .9rem; cursor: pointer; }
-.modal-content > .test-toggle { margin-top: 16px; }
-.test-toggle input { accent-color: var(--accent); width: 17px; height: 17px; margin: 0; }
+.form-switch { display: flex; align-items: center; gap: 10px; font-size: .9rem; cursor: pointer; }
+.modal-content > .form-switch { margin-top: 16px; }
+.form-switch input { accent-color: var(--accent); width: 17px; height: 17px; margin: 0; }
 .dialog-actions { margin-top: 22px; display: grid; gap: 5px; }
 .timeline { padding: 18px 0; border-top: 1px solid var(--edge); display: grid; gap: 13px; }
 .timeline li { display: flex; gap: 9px; align-items: center; font-size: .9rem; }
@@ -428,7 +428,7 @@ dialog::backdrop { background: #030407bf; backdrop-filter: blur(7px); }
   .header-actions { gap: 14px; }
   .brand { font-size: 1.55rem; gap: 6px; }
   .brand img { width: 36px; }
-  .sandbox-link { display: none; }
+  .rate-link { display: none; }
   .hero-grid { grid-template-columns: minmax(0,1fr) 405px; padding-block: 36px 46px; gap: 24px; }
   .intro h1 { font-size: 5.45vw; }
   .intro { padding-top: 30px; }
@@ -548,4 +548,42 @@ dialog::backdrop { background: #030407bf; backdrop-filter: blur(7px); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+.quote-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.quote-tools > * { flex: 1; }
+.quote-tools .subtle { padding-block: 13px; }
+.detail-lines .total-quote { border-top: 1px solid var(--edge); margin-top: 4px; padding-top: 14px; }
+.total-quote b { font-size: 1.2rem; }
+.saved-note { color: var(--accent); align-items: center; display: inline-flex; gap: 6px; font-weight: 540; }
+.privacy-copy p { margin-bottom: 14px; }
+.privacy-copy h3 { margin-bottom: 6px; }
+.rate-field { margin-bottom: 16px; }
+.rate-field label { color: var(--muted); display: block; margin-bottom: 8px; }
+.footer-links { display: flex; gap: 24px; align-items: center; }
+.rental-total .unit { margin-bottom: 8px; }
+.footer-links a:hover, .footer-links button:hover { color: var(--accent); }
+#amount-label { font-weight: 540; }
+.empty-list { text-align: center; }
+.quote-row .row-amount { font-weight: 570; color: var(--accent); }
+.quote-row .status { background: none; color: var(--muted); }
+@media(max-width: 540px) {
+  .footer-links { gap: 15px; }
+  .footer-links > * { font-size: .84rem; }
+  .quote-tools .subtle { padding-inline: 9px; }
+  .intro h1 { letter-spacing: -.06em; }
+  .pack-label { font-size: .77rem; }
+  .rental-total .pay-line { font-size: .97rem; }
+  .form-note { text-align: center; }
+}
+@media(max-width: 360px) {
+  .brand { font-size: 1.32rem; }
+  .brand img { width: 31px; }
+  .header-inner { gap: 8px; }
+  .header-actions { gap: 5px; }
+  .orders-link { padding-inline: 9px; }
+  .orders-link svg { display: none; }
+  .checkmark { display: none; }
+  .pay-line strong { font-size: 1.22rem; }
+  .footer-links { gap: 9px; }
+  .footer-inner { gap: 6px; }
 }

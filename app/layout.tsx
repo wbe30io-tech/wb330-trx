@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Web30 | TRON Energy Rental",
-  description: "Preview a one-hour TRON Energy rental for USDT transfers and track your sandbox orders with Web30.",
+  description: "Estimate TRON Energy rental costs for USDT transfers. Compare one-hour packages and save your quotes with Web30.",
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",

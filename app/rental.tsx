@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useRef, type FormEvent } from "react";
-import { Check, CircleHelp, Clock3, Clipboard, Minus, Plus, ShieldCheck, Zap, Calculator, X } from "lucide-react";
-import { formatTRX, count, priceFor, validWallet, PACKS, sampleWallet, sampleRecipients, shortAddress, type Draft, type Pack, type Settings } from "@/lib/rentals";
+import { Check, CircleHelp, Clock3, Clipboard, Minus, Plus, ShieldCheck, Zap, X } from "lucide-react";
+import { formatTRX, count, priceFor, validWallet, PACKS, type Draft, type Pack, type Settings } from "@/lib/rentals";
 import { Modal, TrxIcon } from "./shared";
 
 const descriptions: Record<Pack, string> = {
@@ -12,55 +12,30 @@ const descriptions: Record<Pack, string> = {
 export const emptyDraft: Draft = { wallet: "", recipient: "", pack: 65000, quantity: 1 };
 
 function Guide({ draft, onClose, apply }: {
-  draft: Draft; onClose: () => void; apply: (pack: Pack, recipient: string) => void;
+  draft: Draft; onClose: () => void; apply: (pack: Pack) => void;
 }) {
   const [pack, setPack] = useState<Pack>(draft.pack);
-  const [recipient, setRecipient] = useState(draft.recipient);
-  const [error, setError] = useState("");
-  async function choose(event: FormEvent) {
-    event.preventDefault();
-    const value = recipient.trim();
-    if (value && !await validWallet(value)) return setError("Enter a valid TRON recipient address or leave it blank.");
-    if (value && value === draft.wallet.trim()) return setError("Enter a different address from your sending wallet.");
-    apply(pack, value);
-  }
-  return (
-    <Modal title="Estimate your energy" onClose={onClose}>
-      <p className="description">For this sandbox estimate, choose the USDT balance of the wallet you plan to pay. A live transfer may use a different amount of energy.</p>
-      <form className="stack" onSubmit={choose}>
-        <div>
-          <div className="spread label-row">
-            <label htmlFor="recipient">USDT recipient <span className="muted">(optional)</span></label>
-            <button type="button" className="text-link" onClick={() => { setRecipient(sampleRecipients[pack]); setError(""); }}>Use sample</button>
-          </div>
-          <input id="recipient" spellCheck={false} maxLength={64} placeholder="Recipient’s TRON address"
-            value={recipient} onChange={e => { setRecipient(e.target.value); setError(""); }} />
-          {error && <p role="alert" className="error">{error}</p>}
-        </div>
-        <div className="choice-list">
-          {PACKS.map(size => (
-            <button type="button" key={size} aria-pressed={size === pack} className="choice spread"
-              onClick={() => {
-                if (recipient === sampleRecipients[pack]) setRecipient(sampleRecipients[size]);
-                setPack(size);
-              }}>
-              <span>{descriptions[size]}</span><b>{count(size)}</b>
-            </button>
-          ))}
-        </div>
-        <p className="note">The recipient is for comparison only. Energy goes to the wallet sending USDT. Bandwidth is separate.</p>
-        <button className="primary">Use {count(pack)} energy</button>
-      </form>
-    </Modal>
-  );
+  return <Modal title="Choose your energy amount" onClose={onClose}>
+    <p className="description">Does the receiving address currently hold USDT on TRON?</p>
+    <div className="stack">
+      <div className="choice-list">
+        {PACKS.map(size => <button type="button" key={size} aria-pressed={pack === size} className="choice spread"
+          onClick={() => setPack(size)}>
+          <span>{size === 65000 ? "Yes, it holds USDT" : "No, its balance is zero"}</span><b>{count(size)}</b>
+        </button>)}
+      </div>
+      <p className="note">These amounts are planning estimates. Check your wallet’s energy estimate before sending USDT. Bandwidth is a separate resource.</p>
+      <button className="primary" onClick={() => apply(pack)}>Use {count(pack)} energy</button>
+    </div>
+  </Modal>;
 }
 
 type RentalProps = {
   settings: Settings; draft: Draft; setDraft: (draft: Draft) => void;
-  submit: (draft: Draft) => Promise<void>; busy: boolean; ready: boolean; problem: string; refresh: () => void;
+  submit: (draft: Draft) => void; onRate: () => void;
 };
 
-export function Rental({ settings, draft, setDraft, submit, busy, ready, problem, refresh }: RentalProps) {
+export function Rental({ settings, draft, setDraft, submit, onRate }: RentalProps) {
   const [guide, setGuide] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -81,17 +56,14 @@ export function Rental({ settings, draft, setDraft, submit, busy, ready, problem
   async function review(event: FormEvent) {
     event.preventDefault();
     const wallet = draft.wallet.trim();
-    if (!wallet || !await validWallet(wallet)) {
-      setError(wallet ? "Check the TRON address and its checksum." : "Enter your sending address or choose Use sample.");
+    if (wallet && !await validWallet(wallet)) {
+      setError(crypto.subtle ? "Check your TRON address or leave the field blank." : "Address verification is unavailable here. Leave this field blank.");
       input.current?.focus();
       return;
     }
-    if (wallet === draft.recipient) {
-      setError("The sending wallet and USDT recipient must be different.");
-      return;
-    }
+
     setError("");
-    await submit({ ...draft, wallet });
+    submit({ ...draft, wallet });
   }
   function pick(pack: Pack) {
     setDraft({ ...draft, pack, recipient: pack === draft.pack ? draft.recipient : "" });
@@ -100,13 +72,12 @@ export function Rental({ settings, draft, setDraft, submit, busy, ready, problem
     <>
       <form className="rental panel" onSubmit={review} aria-labelledby="rental-heading">
         <div className="spread rental-head">
-          <h2 id="rental-heading">Rent energy</h2>
+          <h2 id="rental-heading">Energy calculator</h2>
           <span className="duration"><Clock3 />1 hour</span>
         </div>
         <div className="wallet-field">
           <div className="spread label-row">
-            <label htmlFor="sender">Your TRON address</label>
-            <button type="button" className="text-link" onClick={() => setWallet(sampleWallet)}>Use sample</button>
+            <label htmlFor="sender">TRON address <span className="muted">(optional)</span></label>
           </div>
           <div className="input-wrap">
             <input ref={input} id="sender" value={draft.wallet} autoComplete="off" spellCheck={false}
@@ -118,7 +89,7 @@ export function Rental({ settings, draft, setDraft, submit, busy, ready, problem
               <button type="button" className="icon-button" aria-label="Paste address" title="Paste address" onClick={paste}><Clipboard /></button>}
           </div>
           <p id="wallet-hint" className={error ? "error" : "hint"} aria-live="polite">
-            {error || (draft.wallet === sampleWallet ? "Sample wallet selected for this simulation." : "Use the wallet you’ll send USDT from.")}
+            {error || "Use the public address you send USDT from."}
           </p>
         </div>
         <div>
@@ -135,9 +106,7 @@ export function Rental({ settings, draft, setDraft, submit, busy, ready, problem
               </button>
             ))}
           </div>
-          {draft.recipient && <button type="button" className="recipient-summary" onClick={() => setGuide(true)}>
-            <Calculator />USDT recipient {shortAddress(draft.recipient)}
-          </button>}
+
         </div>
         <div className="spread quantity">
           <span>Quantity</span>
@@ -150,17 +119,17 @@ export function Rental({ settings, draft, setDraft, submit, busy, ready, problem
           </div>
         </div>
         <div className="rental-total" aria-live="polite">
+          <div className="spread unit"><span>Rate per package</span><button type="button" className="text-link" onClick={onRate}>{formatTRX(priceFor(settings, draft.pack))} TRX · Edit</button></div>
           <div className="spread"><span>Total energy</span><b>{count(draft.quantity * draft.pack)}</b></div>
-          <div className="spread pay-line"><span>You pay</span><strong><TrxIcon />{ready ? formatTRX(rent) : "–"} TRX</strong></div>
+          <div className="spread pay-line"><span>Estimated cost</span><strong><TrxIcon />{formatTRX(rent)} TRX</strong></div>
         </div>
-        {problem && <div className="error" role="alert">{problem} <button type="button" className="text-link" onClick={refresh}>Retry</button></div>}
-        <button className="primary" type="submit" disabled={busy || !ready || Boolean(settings.paused)}>
-          <Zap fill="currentColor" />{settings.paused ? "Rentals paused" : busy ? "Preparing order…" : "Review order"}
+        <button className="primary" type="submit">
+          <Zap fill="currentColor" />View quote
         </button>
-        <div className="form-note"><ShieldCheck />Sandbox only. No real TRX will be sent.</div>
+        <div className="form-note"><ShieldCheck />No wallet connection required</div>
       </form>
       {guide && <Guide draft={draft} onClose={() => setGuide(false)}
-        apply={(pack, recipient) => { setDraft({ ...draft, pack, recipient }); setGuide(false); setError(""); }} />}
+        apply={(pack) => { setDraft({ ...draft, pack }); setGuide(false); setError(""); }} />}
     </>
   );
 }

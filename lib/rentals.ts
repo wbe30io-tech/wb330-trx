@@ -3,12 +3,6 @@ export const QUOTE_MS = 10 * 60 * 1000;
 export const PACKS = [65_000, 131_000] as const;
 export type Pack = (typeof PACKS)[number];
 
-export const sampleWallet = "TM4pKpz9eEyY6bopycRZAXX7vUTL4aB9MK";
-export const sampleRecipients: Record<Pack, string> = {
-  65000: "TQdjLcfcNpjanSvZ8EehXDq26csd4VvmG3",
-  131000: "TGLU4EdFHnkCDnA7EsAqzZXKYb1qdZq6Vi",
-};
-
 export type Draft = {
   wallet: string;
   recipient: string;
@@ -104,7 +98,7 @@ export function timeLeft(milliseconds: number) {
 const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 export async function validWallet(address: string) {
   // Some offline file viewers expose getRandomValues but not SubtleCrypto.
-  if (!globalThis.crypto?.subtle) return address === sampleWallet || Object.values(sampleRecipients).includes(address);
+  if (!globalThis.crypto?.subtle) return false;
   if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address)) return false;
   const decoded = new Uint8Array(25);
   for (const digit of address) {
